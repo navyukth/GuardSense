@@ -1,6 +1,14 @@
 ultralytics
 torchreid
+scipy
+gdown
+yacs
+h5py
+Cython
+tb-nightly
+future
 opencv-python
 numpy
 python-dotenv
 websockets
+requests
