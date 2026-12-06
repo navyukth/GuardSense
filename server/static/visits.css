@@ -1,0 +1,10 @@
+#wrap { max-width: 800px; margin: 0 auto; padding: 0 16px 40px; }
+#filters { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; margin-bottom: 16px; }
+.visit { border-bottom: 1px solid #2a2a2a; padding: 8px 0; font-size: 13px; cursor: pointer; }
+.visit:last-child { border-bottom: none; }
+.visit .head { display: flex; justify-content: space-between; gap: 10px; }
+.visit .who.unknown { color: #f9a; font-weight: bold; }
+.visit .who { font-weight: bold; }
+.snaps { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+.snaps img { height: 110px; border-radius: 4px; border: 1px solid #333; }
+.tag { background: #333; border-radius: 10px; padding: 1px 8px; font-size: 11px; margin-left: 6px; }

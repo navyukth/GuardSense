@@ -1,0 +1,11 @@
+#controls { text-align: center; margin: 8px; }
+#controls button { margin: 0 4px; padding: 8px 16px; }
+#grid { display: grid; gap: 8px; padding: 8px; grid-template-columns: repeat(2, 1fr); max-width: 1500px; margin: 0 auto; }
+#grid.single { grid-template-columns: 1fr; max-width: 1280px; }
+.camera-tile { position: relative; background: black; border-radius: 6px; overflow: hidden; }
+.camera-tile img { width: 100%; display: block; background: black; min-height: 120px; }
+.camera-label { position: absolute; top: 8px; left: 8px; background: rgba(0,0,0,.6); padding: 4px 10px;
+                border-radius: 4px; font-size: 14px; font-weight: bold; }
+#panels { display: flex; justify-content: center; gap: 16px; flex-wrap: wrap; padding: 8px 16px 32px; }
+#panels .panel { width: 360px; max-width: 90%; }
+.status-row { display: flex; justify-content: space-between; padding: 4px 0; font-size: 13px; }

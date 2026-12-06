@@ -1,0 +1,10 @@
+#wrap { max-width: 800px; margin: 0 auto; padding: 0 16px 40px; display: flex; flex-direction: column; gap: 14px; }
+input { box-sizing: border-box; }
+#answer { white-space: pre-wrap; margin: 8px 0; }
+.item { border-bottom: 1px solid #2a2a2a; padding: 8px 0; font-size: 13px; }
+.item:last-child { border-bottom: none; }
+.item .buttons { margin-top: 6px; display: flex; gap: 6px; }
+.item img { max-height: 90px; margin-right: 4px; }
+.bad { color: #f66; }
+pre { white-space: pre-wrap; font-size: 12px; }
+[hidden] { display: none !important; }

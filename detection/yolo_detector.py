@@ -1,28 +1,44 @@
+import logging
+import os
+
 import numpy as np
 
-from detection.detector import Detector
 from ultralytics import YOLO
 from DataClass.types import Frame, Detection, DetectionResult
 
 
-class YOLODetector(Detector):
+logger = logging.getLogger("guardsense.detector")
 
-    def __init__(self, model_name: str, confidence: float, device: str = "cuda", imgsz: int = 640):
 
-        try:
-            self.model = YOLO(model_name)
-            self.confidence = confidence
-            self.imgsz = imgsz
+# COCO ids of context objects (bags, bikes, vehicles) seen near a person; people (0) are the tracked class.
+COCO_IDS = {"bicycle": 1, "car": 2, "motorcycle": 3, "bus": 5, "truck": 7, "backpack": 24, "umbrella": 25,
+            "handbag": 26, "suitcase": 28, "bottle": 39, "chair": 56}
+DEFAULT_CONTEXT_CLASSES = ("bicycle", "motorcycle", "car", "truck", "backpack", "handbag", "suitcase", "bottle", "chair")
 
-            # Non-PyTorch export formats (NCNN, ONNX, ...) run through
-            # Ultralytics' AutoBackend and don't support .to(device) - it's
-            # meaningless for them anyway since e.g. NCNN is CPU-only by
-            # construction. Only real .pt models need explicit placement.
-            if model_name.endswith(".pt"):
-                self.model.to(device)
-        except Exception as e:
-            print(f"YOLODetector failed to load model '{model_name}': {e}")
-            raise
+
+class YOLODetector:
+
+    def __init__(self, model_name: str, confidence: float, device: str = "cuda", imgsz: int = 640,
+                 context_classes=DEFAULT_CONTEXT_CLASSES, half: bool = False):
+        self.context_ids = {COCO_IDS[c]: c for c in context_classes if c in COCO_IDS}
+        self.classes = [0, *self.context_ids]
+        self.half = half and device.startswith("cuda")
+
+        # A bare name like "yolov8n.pt" makes ultralytics download it; never allow that.
+        if not os.path.exists(model_name):
+            raise FileNotFoundError(
+                f"YOLO model not found at YOLO_MODEL={model_name!r}. Put the weights file (or exported "
+                "model directory) at that path. GuardSense never downloads models at runtime."
+            )
+
+        self.model = YOLO(model_name)
+        self.confidence = confidence
+        self.imgsz = imgsz
+
+        # Non-PyTorch exports (NCNN, ONNX, ...) run through AutoBackend and don't support
+        # .to(device); only real .pt models need explicit placement.
+        if model_name.endswith(".pt"):
+            self.model.to(device)
 
         self._warmup()
 
@@ -47,13 +63,14 @@ class YOLODetector(Detector):
 
         self.model.predict(
             source=dummy_frame,
-            classes=[0],
+            classes=self.classes,
             conf=self.confidence,
             imgsz=self.imgsz,
+            half=self.half,
             verbose=False
         )
 
-        print("YOLODetector: warmup complete, model fused")
+        logger.info("warmup complete, model fused")
 
     def detect(self, frame: Frame) -> DetectionResult:
         return self.detect_batch([frame])[0]
@@ -73,9 +90,10 @@ class YOLODetector(Detector):
 
         model_output = self.model.predict(
             source=images,
-            classes=[0],
+            classes=self.classes,
             conf=self.confidence,
             imgsz=self.imgsz,
+            half=self.half,
             verbose=False
         )
 
@@ -91,7 +109,10 @@ class YOLODetector(Detector):
                     class_id=int(box.cls[0].item()),
                     confidence=box.conf[0].item()
                 )
-                output.detections.append(detection)
+                if detection.class_id == 0:
+                    output.detections.append(detection)
+                else:
+                    output.objects.append((self.context_ids.get(detection.class_id, "object"), detection))
 
             results.append(output)
 

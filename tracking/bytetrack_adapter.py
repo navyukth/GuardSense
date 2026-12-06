@@ -1,4 +1,3 @@
-from tracking.tracker import Tracker
 from DataClass.types import Track, TrackingResult, DetectionResult, Detection
 
 import torch
@@ -7,66 +6,31 @@ from ultralytics.trackers.byte_tracker import BYTETracker
 from ultralytics.utils import YAML, IterableSimpleNamespace
 from ultralytics.utils.checks import check_yaml
 
-class ByteTrackAdapter(Tracker):
+class ByteTrackAdapter:
 
     def __init__(self, tracker_config="bytetrack.yaml"):
-        # Find Ultralytics' built-in tracker YAML
         tracker_config = check_yaml(tracker_config)
 
-        # Load YAML
         config = YAML.load(tracker_config)
 
-        # Convert dictionary → namespace expected by BYTETracker
         args = IterableSimpleNamespace(**config)
 
-        # Create ByteTrack
         self.tracker = BYTETracker(args)
 
     def update(self, detectionResult: DetectionResult) -> TrackingResult:
 
         detections = detectionResult.detections
 
-        if len(detections) == 0:
-            return TrackingResult(
-                frame=detectionResult.frame,
-                tracks=[]
-            )
-
-        data = []
-
-        for detection in detections:
-
-            x1, y1, x2, y2 = detection.bbox
-
-            data.append([
-                x1,
-                y1,
-                x2,
-                y2,
-                detection.confidence,
-                detection.class_id
-            ])
-
+        # Always call update(), even with no detections: ByteTrack only ages
+        # (and eventually drops) lost tracks when its frame counter advances.
         data = torch.tensor(
-            data,
-            dtype=torch.float32
-        )
+            [[*d.bbox, d.confidence, d.class_id] for d in detections],
+            dtype=torch.float32,
+        ).reshape(-1, 6)
 
-        boxes = Boxes(
-            data,
-            detectionResult.frame.frame.shape[:2]
-        )
+        boxes = Boxes(data, detectionResult.frame.frame.shape[:2])
 
-
-        output = self.tracker.update(
-            boxes,
-            detectionResult.frame.frame
-        )
-
-
-        # print("BYTE TRACK OUTPUT:")
-        # print(output)
-        # print("SHAPE:", output.shape)
+        output = self.tracker.update(boxes, detectionResult.frame.frame)
 
         tracks = []
 

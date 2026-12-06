@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GuardSense - Ask</title>
+<link rel="stylesheet" href="/static/common.css">
+<link rel="stylesheet" href="/static/ai.css">
+</head>
+<body>
+<div id="topbar"><h1>Ask</h1></div>
+<div id="wrap">
+<div class="panel"><h2>Ask about what the cameras saw</h2>
+    <div class="muted">e.g. "Is anyone at the front door?", "Who came last night?" or "How many unknown visitors this week?". Answers come from live status and recorded visits. Follow-up questions work.</div>
+    <input id="question" maxlength="500" style="width:100%" placeholder="Ask a question...">
+    <div><button id="go">Ask</button> <button id="clear" type="button">Clear chat</button> <span id="status" class="muted"></span></div></div>
+<div id="chat"></div>
+</div>
+<script src="/static/common.js"></script>
+<script src="/static/ask.js"></script>
+</body>
+</html>

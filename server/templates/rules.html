@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GuardSense - Rules</title>
+<link rel="stylesheet" href="/static/common.css">
+<link rel="stylesheet" href="/static/rules.css">
+</head>
+<body>
+<div id="topbar"><h1>Rules</h1></div>
+<div id="wrap">
+<div class="panel"><h2>Base alert</h2>
+    <div class="muted">Every new visit raises a notification. It cannot be deleted, only muted per camera.</div>
+    <div id="mutes"></div></div>
+<div class="panel"><h2>Rules</h2><div id="rules"><div class="empty">Loading...</div></div></div>
+<div class="panel"><h2>Describe a rule in English</h2>
+    <div class="muted">The AI drafts the rule; you always see (and can edit) the exact JSON and a plain restatement before saving.</div>
+    <input id="draft-text" maxlength="400" placeholder="e.g. tell me if someone I don't know is at the side gate after 10pm" style="width:100%">
+    <div><button id="draft">Draft rule</button> <span id="draft-feedback" class="muted"></span></div></div>
+<div class="panel"><h2>New rule (JSON)</h2>
+    <textarea id="editor" rows="16" spellcheck="false"></textarea>
+    <div><button id="preview">Check</button> <button id="save">Save rule</button></div>
+    <div id="feedback" class="muted"></div></div>
+<div class="panel"><h2>Recent notifications</h2><div id="notifications"></div></div>
+</div>
+<script src="/static/common.js"></script>
+<script src="/static/rules.js"></script>
+</body>
+</html>

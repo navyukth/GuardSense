@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GuardSense - Zones</title>
+<link rel="stylesheet" href="/static/common.css">
+<link rel="stylesheet" href="/static/zones.css">
+</head>
+<body>
+<div id="topbar"><h1>Zones</h1></div>
+<div id="wrap">
+<div class="panel"><h2>Ignore areas</h2>
+    <div class="muted">Pick a camera, click to draw a polygon on the live picture, then "Add as exclude" (people whose feet
+        are inside are ignored: parked bikes, posters, reflections) or "Add as include" (if any include zone exists, only
+        people inside one are tracked). Right-click clears the polygon being drawn.</div>
+    <div><select id="camera"></select>
+        <button id="exclude">Add as exclude</button> <button id="include">Add as include</button>
+        <button id="save">Save zones</button> <span id="feedback" class="muted"></span></div>
+    <div id="stage"><img id="view" alt="camera"><canvas id="overlay"></canvas></div></div>
+<div class="panel"><h2>Current zones</h2><div id="zones"></div></div>
+<div class="panel"><h2>Suggestions</h2>
+    <div class="muted">From visits you marked "Not a person". Suggestions are never applied automatically.</div>
+    <div id="suggestions"></div></div>
+</div>
+<script src="/static/common.js"></script>
+<script src="/static/zones.js"></script>
+</body>
+</html>

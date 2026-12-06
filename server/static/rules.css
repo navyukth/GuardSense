@@ -1,0 +1,6 @@
+#wrap { max-width: 760px; margin: 0 auto; padding: 0 16px 40px; display: flex; flex-direction: column; gap: 14px; }
+textarea { width: 100%; box-sizing: border-box; font-family: Consolas, monospace; }
+.rule { border-bottom: 1px solid #2a2a2a; padding: 8px 0; font-size: 13px; }
+.rule:last-child { border-bottom: none; }
+.rule .actions { margin-top: 6px; display: flex; gap: 6px; }
+.ok { color: #6d6; } .bad { color: #f66; white-space: pre-wrap; }

@@ -1,0 +1,14 @@
+# Install torch/torchvision FIRST for your hardware (see README: CUDA vs CPU), then this file.
+ultralytics==8.4.228
+lap==0.5.14
+scipy==1.18.1
+numpy==2.5.4
+opencv-python-headless==5.1.0.95
+python-dotenv==1.2.4
+websockets==17.4
+requests==2.34.2
+torchreid==0.2.5
+# torchreid imports these at module load even though GuardSense never uses their features
+# (no weight downloads, no training logs); they cannot be dropped without breaking `import torchreid`.
+gdown==6.5.2
+tensorboard==2.22.0

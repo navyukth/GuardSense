@@ -1,0 +1,6 @@
+# Server + (later) agent run without torch.
+aiohttp==3.14.5
+numpy==2.5.4
+opencv-python-headless==5.1.0.95
+pydantic==2.14.4
+python-dotenv==1.2.4

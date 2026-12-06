@@ -1,0 +1,9 @@
+body { margin: 0; height: 100vh; display: flex; align-items: center; justify-content: center;
+       background: #111; color: white; font-family: Arial, sans-serif; }
+form { background: #1a1a1a; border: 1px solid #333; border-radius: 8px; padding: 32px; width: 260px; text-align: center; }
+h1 { font-size: 18px; margin: 0 0 20px; }
+input { width: 100%; box-sizing: border-box; padding: 10px; margin-bottom: 12px; border-radius: 4px;
+        border: 1px solid #444; background: #222; color: white; font-size: 14px; }
+button { width: 100%; padding: 10px; border-radius: 4px; border: none; background: #2a7; color: white;
+         font-size: 14px; cursor: pointer; }
+.error { color: #f66; font-size: 13px; margin-bottom: 12px; min-height: 1em; }

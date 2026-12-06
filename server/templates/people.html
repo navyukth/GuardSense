@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GuardSense — People</title>
+<link rel="stylesheet" href="/static/common.css">
+<link rel="stylesheet" href="/static/people.css">
+</head>
+<body>
+
+<div id="topbar">
+    <h1>People</h1>
+</div>
+
+<div id="wrap">
+
+    <section>
+        <h2>Unlabeled sightings</h2>
+        <div class="toolbar">
+            <label><input type="checkbox" id="select-all-unassigned"> Select all</label>
+            <span id="unassigned-selected-count">0 selected</span>
+            <button class="danger" id="bulk-delete-unassigned" disabled>Delete selected</button>
+        </div>
+        <div id="unassigned" class="card-grid"></div>
+        <div id="unassigned-empty" class="empty" hidden>No unlabeled sightings right now.</div>
+    </section>
+
+    <section>
+        <h2>Known people</h2>
+        <div id="people" class="card-grid"></div>
+        <div id="people-empty" class="empty" hidden>No named people yet.</div>
+    </section>
+
+</div>
+
+<!-- Merge review modal -->
+<div class="modal-backdrop" id="modal-backdrop" hidden>
+    <div class="modal-box">
+        <h3 id="modal-title"></h3>
+        <div class="sub" id="modal-sub"></div>
+        <div class="crop-section">
+            <h4 id="modal-existing-heading"></h4>
+            <div class="crop-grid" id="modal-existing-crops"></div>
+        </div>
+        <div class="crop-section">
+            <h4 id="modal-new-heading"></h4>
+            <div class="crop-grid" id="modal-new-crops"></div>
+        </div>
+        <div class="actions">
+            <button id="modal-cancel">Cancel</button>
+            <button id="modal-confirm">Confirm merge</button>
+        </div>
+    </div>
+</div>
+
+<!-- Person gallery modal (mass select -> delete or move) -->
+<div class="modal-backdrop" id="gallery-backdrop" hidden>
+    <div class="modal-box">
+        <h3 id="gallery-title"></h3>
+        <div class="sub">Click a crop to enlarge it. Check crops to delete or move them to another person - useful when two different people ended up under one name.</div>
+        <div class="gallery-toolbar">
+            <label><input type="checkbox" id="gallery-select-all"> Select all</label>
+            <span id="gallery-selected-count">0 selected</span>
+            <button class="danger" id="gallery-delete-selected" disabled>Delete selected</button>
+            <select id="gallery-move-target"></select>
+            <button id="gallery-move-selected" disabled>Move selected</button>
+        </div>
+        <div class="crop-grid" id="gallery-crops"></div>
+        <div class="actions">
+            <button id="gallery-close">Close</button>
+        </div>
+    </div>
+</div>
+
+<!-- Lightbox -->
+<div id="lightbox-backdrop" hidden>
+    <img id="lightbox-img" src="">
+</div>
+
+<script src="/static/common.js"></script>
+<script src="/static/people.js"></script>
+
+</body>
+</html>

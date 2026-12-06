@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GuardSense - Log in</title>
+<link rel="stylesheet" href="/static/login.css">
+</head>
+<body>
+<form method="POST" action="/login">
+<h1>GuardSense</h1>
+<div class="error">{{error}}</div>
+<input type="password" name="password" placeholder="Password" autofocus>
+<button type="submit">Log in</button>
+</form>
+</body>
+</html>

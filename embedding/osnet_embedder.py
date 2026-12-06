@@ -1,4 +1,6 @@
-import numpy as np
+import os
+
+import cv2
 
 try:
     # torchreid >=0.2.5 from PyPI nests everything under torchreid.reid
@@ -7,19 +9,31 @@ except ImportError:
     # older torchreid (e.g. installed from GitHub) keeps it at the top level
     from torchreid.utils import FeatureExtractor
 
-from embedding.embedder import Embedder
 from DataClass.types import TrackingResult, EmbeddingResult, Embedding
 
 
-class OSNetEmbedder(Embedder):
+class OSNetEmbedder:
 
-    def __init__(self, model_name="osnet_x1_0", model_path="", device="cpu"):
+    def __init__(self, model_name, model_path, device="cpu"):
+        # No fallback: without re-id weights torchreid silently downloads ImageNet
+        # classification weights, whose features don't separate people.
+        if not model_path or not os.path.isfile(model_path):
+            raise FileNotFoundError(
+                f"Re-id weights not found at REID_MODEL_PATH={model_path!r}. Put OSNet weights trained "
+                f"for person re-id (matching REID_MODEL_NAME={model_name!r}) at that path. "
+                "GuardSense never downloads them at runtime."
+            )
 
         self.extractor = FeatureExtractor(
             model_name=model_name,
-            model_path=model_path,   # empty string = auto-download pretrained weights
+            model_path=model_path,
             device=device
         )
+
+    def embed_images(self, bgr_images):
+        """Embeds raw BGR crops (used by the offline tools)."""
+        rgb = [cv2.cvtColor(c, cv2.COLOR_BGR2RGB) for c in bgr_images]
+        return self.extractor(rgb).cpu().numpy()
 
     def extract(self, trackingResult: TrackingResult) -> EmbeddingResult:
         return self.extract_batch([trackingResult])[0]
@@ -79,7 +93,9 @@ class OSNetEmbedder(Embedder):
         if not all_crops:
             return results
 
-        features = self.extractor(all_crops)
+        # OpenCV crops are BGR; torchreid's ToPILImage expects RGB.
+        rgb_crops = [cv2.cvtColor(c, cv2.COLOR_BGR2RGB) for c in all_crops]
+        features = self.extractor(rgb_crops)
         features = features.cpu().numpy()
 
         # owner is non-decreasing (crops were appended source by source),

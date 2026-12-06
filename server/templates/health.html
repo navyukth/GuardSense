@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GuardSense - Health</title>
+<link rel="stylesheet" href="/static/common.css">
+<link rel="stylesheet" href="/static/ai.css">
+</head>
+<body>
+<div id="topbar"><h1>Health</h1></div>
+<div id="wrap">
+<div class="panel"><h2>System</h2><pre id="healthz" class="muted">Loading...</pre></div>
+<div class="panel"><h2>Ask the health assistant</h2>
+    <div class="muted">Read-only: it looks at cameras, logs, disk and AI status, and tells you what to try.</div>
+    <input id="question" maxlength="500" style="width:100%" value="Is everything working? If not, why?">
+    <div><button id="go">Check</button> <span id="status" class="muted"></span></div>
+    <div id="answer"></div></div>
+</div>
+<script src="/static/common.js"></script>
+<script src="/static/health.js"></script>
+</body>
+</html>

@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GuardSense - Visits</title>
+<link rel="stylesheet" href="/static/common.css">
+<link rel="stylesheet" href="/static/visits.css">
+</head>
+<body>
+<div id="topbar"><h1>Visits</h1></div>
+<div id="wrap">
+<div id="filters">
+    <button id="prev">&larr;</button><input type="date" id="date"><button id="next">&rarr;</button>
+    <button id="today">Today</button>
+    <select id="camera"><option value="">All cameras</option></select>
+    <select id="identity"><option value="any">Everyone</option><option value="known">Known</option><option value="unknown">Unknown</option></select>
+</div>
+<div id="list" class="panel"><div class="empty">Loading...</div></div>
+</div>
+<script src="/static/common.js"></script>
+<script src="/static/visits.js"></script>
+</body>
+</html>

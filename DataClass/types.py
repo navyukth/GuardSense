@@ -1,4 +1,4 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 import numpy as np
 
 
@@ -17,7 +17,8 @@ class Detection:
 @dataclass
 class DetectionResult:
     frame: Frame
-    detections: list[Detection]
+    detections: list[Detection]                      # people only: these get tracked
+    objects: list = field(default_factory=list)      # context objects (bike, bag, car...) with class names
 
 @dataclass
 class Track:

@@ -119,3 +119,15 @@ serverpi.md
 # -----------------------------
 sample-imgs/
 yolov8n.pt
+# v2 local data and models
+data/
+models/
+*.db
+*.db-wal
+*.db-shm
+
+# -----------------------------
+# Not published: README.md is the only documentation on GitHub; all other notes live in notes/
+# -----------------------------
+/notes/
+/ruff.toml

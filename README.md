@@ -1,150 +1,87 @@
 # GuardSense
 
-Home security camera pipeline: RTSP cameras → YOLOv8 person detection →
-per-camera ByteTrack → OSNet re-identification → a WebRTC live feed with
-person naming/merging and live re-id, all backed by a self-hosted
-STUN/TURN relay.
-
-## Architecture
+A home security system that runs entirely on your own machine. It watches your RTSP cameras, notices people, works out
+whether it is someone it knows, and lets you ask questions about what happened. No cloud, no accounts, no model downloads
+at run time.
 
 ```
-                    ┌─────────────────────────────────────────┐
-                    │              Pi5 (always-on)             │
-  RTSP cameras ──┐  │                                           │
-  (CP Plus DVR)  │  │  ┌─────────────────┐   ┌───────────────┐  │
-                 ├──┼─▶│ guardsense-      │   │ nginx-proxy-  │  │
-                 │  │  │ capture          │   │ manager       │  │◀── browser
-                 │  │  │ (YOLO+ByteTrack  │   │ + coturn      │  │    (https://
-                 │  │  │  +OSNet, Docker) │──▶│ (STUN/TURN)   │  │    guard.
-                 │  │  └────────┬─────────┘   └───────────────┘  │    navyukth.
-                 │  │           │ ws (frames, crops+embeddings,   │    tech)
-                 │  │           │    alerts, logs)                 │
-                 │  │           ▼                                 │
-                 │  │  ┌─────────────────┐                        │
-                 │  │  │ guardsense-relay │  SQLite (identities,   │
-                 │  │  │ (WebRTC/aiortc,  │  crop images) + the    │
-                 │  │  │  Docker)         │  web UI                │
-                 │  │  └─────────────────┘                        │
-                    └─────────────────────────────────────────┘
+cameras -> capture -> server (web UI, SQLite) <-> agent -> Ollama (local AI)
 ```
 
-- **guardsense-capture**: owns the cameras, runs one batched YOLOv8n pass
-  per loop across all feeds, tracks each camera with its own ByteTrack
-  instance (track IDs never cross feeds), periodically re-embeds active
-  tracks with OSNet, matches them against known people (live re-id) and
-  ships annotated frames + crops + alerts + logs to the relay over one
-  WebSocket.
-- **guardsense-relay**: terminates WebRTC to the browser using a
-  self-hosted coturn STUN/TURN server, serves the web UI (live feed,
-  People, Logs, Settings), and owns the SQLite identity store + crop
-  images. Runs no model inference itself.
+- **capture** (`python -m capture`): reads the cameras, finds people (YOLOv8), tracks them (ByteTrack), recognises known people (OSNet re-id) and sends results to the server.
+- **server** (`python -m server`): the web UI at http://localhost:8080 - live view, visits, people, rules, notifications, Ask, review, digests and health.
+- **agent** (`python -m agent`): optional AI helper on 127.0.0.1:8090 that talks to a local Ollama. If it is off, everything except the AI pages keeps working.
 
-Both currently run as Docker containers on the same Pi5
-(`network_mode: host`, since capture needs LAN access to the DVR and both
-need unrestricted access to the WebRTC/TURN port range). The pipeline can
-also run on a separate machine (e.g. a laptop with more CPU headroom) by
-pointing `RELAY_URL`/`RELAY_HTTP_URL` in `.env` at the relay's address
-instead of `localhost` - see [`PI5_DEPLOYMENT.md`](PI5_DEPLOYMENT.md) for
-the full deployment reference (router port forwards, nginx/coturn setup,
-directory layout, common pitfalls).
+Everyone it does not recognise is simply **unknown**; it does not try to tell delivery staff or other roles apart.
 
-## Repo layout
+## Features
 
-```
-camera/           CameraManager - per-camera RTSP reader thread, auto-reconnect
-detection/        YOLODetector - batched YOLOv8 inference (.pt or NCNN export)
-tracking/         ByteTrackAdapter - one instance per camera
-embedding/        OSNetEmbedder - pooled re-id embedding across cameras
-DataClass/        Shared dataclasses (Frame, Detection, Track, Embedding, ...)
-streaming/
-  capture_node.py       the capture pipeline (camera → detect → track → embed → ship)
-  relay_server.py       the relay (WebRTC, web UI routing, ingest websocket)
-  identity_store.py     SQLite-backed people/crops store (relay side)
-  identity_matcher.py   live re-id matcher (capture side, polls relay for embeddings)
-  webui.py / people_ui.py / logs_ui.py   the web pages
-  export_ncnn.py         one-time NCNN export for faster ARM inference
-  *.Dockerfile, *-docker-compose.yml, *-requirements.txt   per-service Docker builds
-```
+- **Live view and visits:** MJPEG feeds, one visit per person-appearance with snapshots, who it was, how long they stayed and a movement summary ("stood for 26 s, then walked away to the right").
+- **People:** name an unknown person once and they are recognised afterwards; merge or delete people.
+- **Rules and alerts:** by camera, person, time of day, night, duration. Alerts go to the browser, your phone (self-hosted ntfy) or a log. Rules can also be written in plain English; the server checks them and shows what they will do before you save.
+- **False-alarm control:** exclude/include zones on `/zones`, a hold on things that never move (such as a parked bike), "Not a person" button, stricter matching at night.
+- **Ask (`/ask`):** "Is anyone at the front door?", "Who came last night?", "Who stood at the gate for a long time?". It checks live status first, then recorded visits, and remembers the conversation.
+- **Descriptions:** a short sentence per visit from a local vision model ("A person in a blue shirt has come to the front door").
+- **Review (`/review`):** rules can ask the AI to investigate a visit; suspicious or unclear ones wait for your decision.
+- **Digest and health:** a daily summary (numbers always come from the database) and a read-only assistant that explains camera or system problems.
 
-## Running it
+## Setup (Windows)
 
-### 1. Configure
+Requirements: Python 3.12, [Ollama](https://ollama.com) for the AI features, an NVIDIA GPU helps but is not required.
 
-Copy `.env.example` to `.env` and fill in your camera RTSP URLs, TURN
-credentials, and tokens. Key settings:
-
-| Var | Meaning |
-|---|---|
-| `RTSP_FRONT_DOOR` etc. | RTSP URL per camera |
-| `INFERENCE_DEVICE` | `cuda` (NVIDIA GPU) or `cpu` |
-| `YOLO_IMGSZ` | Lower = faster, less accurate on small/far people |
-| `YOLO_MODEL` | `yolov8n.pt`, or an NCNN export dir for ARM speedups |
-| `RELAY_URL` / `RELAY_HTTP_URL` | Where the capture node sends frames/pulls known embeddings |
-| `RELAY_INGEST_TOKEN` | Shared secret between capture and relay |
-| `ADMIN_PASSWORD` | Web UI login |
-| `REID_MATCH_THRESHOLD` | Cosine similarity cutoff for live re-id matches |
-| `YOLO_CONFIDENCE` | Min detection confidence (default 0.5) - lower = more false positives |
-| `CROP_MIN_INTERVAL` / `CROPS_PER_TRACK` / `CROPS_PER_TRACK_MATCHED` | How often / how many crops are sent per person (defaults 10 s / 8 / 4) |
-| `SAVE_LOCAL_CROPS` | Keep a duplicate copy of crops on the capture host (default off) |
-| `UNASSIGNED_RETENTION_HOURS` / `PERSON_MAX_CROPS` / `ALERT_RETENTION_DAYS` | Relay retention: purge unnamed crops after N hours (48), keep best N crops per person (300), keep alerts N days (30) |
-| `TZ` | Set in each service's docker-compose `environment:` (e.g. `Asia/Kolkata`) - containers default to UTC |
-
-### 2. Run locally (dev)
-
-```bash
+```powershell
 python -m venv .venv
-.venv/Scripts/activate      # or source .venv/bin/activate on Linux/Mac
-pip install -r requirements.txt
-python -m streaming.relay_server    # in one terminal
-python -m streaming.capture_node    # in another
+.\.venv\Scripts\activate
+# torch first. NVIDIA GPU (CUDA 12.x):
+pip install torch torchvision --index-url https://download.pytorch.org/whl/cu128
+#   or CPU only:  pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
+pip install -r requirements/server.txt -r requirements/capture.txt -r requirements/agent.txt
+copy .env.example .env
+python -m tools.hash_password          # paste the output into .env as ADMIN_PASSWORD_HASH
 ```
 
-Open `http://localhost:8080`, log in with `ADMIN_PASSWORD`.
+Edit `.env`:
+- camera addresses (`RTSP_<CAMERA_ID>` for each id in `CAMERA_IDS`; put `%40` for an `@` in a password),
+- `INGEST_TOKEN` and `INTERNAL_API_TOKEN` (long random strings, e.g. `python -c "import secrets; print(secrets.token_urlsafe(32))"`),
+- `INFERENCE_DEVICE=cuda` if you have a GPU.
 
-### 3. Deploy on the Pi5 (production)
+**Model files** (provided by you or fetched once by `tools/setup_models.ps1`; the app never downloads on its own):
+- `YOLO_MODEL`: a YOLOv8 `.pt`, e.g. `models/yolov8n.pt`.
+- `REID_MODEL_PATH`: OSNet re-id weights matching `REID_MODEL_NAME` (torchreid model zoo, e.g. `osnet_ain_x1_0` trained on MSMT17).
+  ImageNet weights are not accepted. Startup stops with a clear message if a file is missing.
+- AI features: `ollama pull qwen3.5:2b` and `ollama pull nomic-embed-text`.
 
-**Automatic:** pushing to `main` deploys - a self-hosted GitHub Actions runner
-on the Pi runs `deploy/deploy.sh`, which rebuilds only the container(s) whose
-files changed. One-time runner setup is in
-[`PI5_DEPLOYMENT.md`](PI5_DEPLOYMENT.md). You can also run it by hand:
-`bash deploy/deploy.sh` (`DRY_RUN=1` to preview, `FORCE=1` to rebuild both).
+## Run
 
-**Manual** (what the script does under the hood). Both services build from
-`streaming/`:
-
-```bash
-# relay
-cd ~/npm/guardsense-relay && docker compose up -d --build
-
-# capture (bakes an NCNN export of yolov8n.pt at build time - see export_ncnn.py)
-cd ~/npm/guardsense-capture && docker compose up -d --build
+```powershell
+.\scripts\run_all.ps1      # starts Ollama if needed, then server, agent and capture in separate windows
 ```
 
-For ARM boards (Raspberry Pi 5, etc.), set `YOLO_MODEL=yolov8n_ncnn_model`
-and run `python -m streaming.export_ncnn <imgsz>` once (or let the Docker
-build do it) - NCNN meaningfully outperforms plain PyTorch on ARM CPUs.
+Open http://localhost:8080 and log in. To reach it from a phone on the same Wi-Fi, allow inbound TCP 8080 for the local
+subnet in Windows Firewall and use `http://<this-pc-ip>:8080`.
 
-## Web UI
+Each part can also be started alone: `python -m server`, `python -m agent`, `python -m capture`.
 
-- **`/`** - live feed, one camera at a time, alerts, and server status
-  (including Pi disk usage)
-- **`/alerts`** (History) - alerts for any day, filter by camera/person;
-  stored in SQLite so they survive restarts
-- **`/people`** - review unlabeled ByteTrack sightings: bulk select/delete,
-  name them or merge into an existing person (two-section review popup:
-  existing vs incoming crops), click any crop to enlarge, open a person's
-  full gallery to multi-select crops and delete or move them, and
-  long-press-and-drag to select several photos at once
-- **Retention:** unnamed crops are purged after 48 h and each named
-  person is trimmed to their best 300 crops, hourly
-- **`/logs`** - live capture-node log stream
-- **`/settings`** - admin password / TURN credential / ingest token
-  (masked, reveal on click), configured cameras
+## Tuning and tools
 
-## Notes
+- `python -m tools.reembed` - recompute stored embeddings after changing the re-id model.
+- `python -m tools.calibrate_reid` - after naming some people, suggests `REID_MATCH_THRESHOLD` / `REID_ENROLL_THRESHOLD`.
+- `python -m tools.detector_eval` - compare YOLO models on your own frames with and without people.
+- `python -m tools.check_offline` - confirms the server works with every non-local connection blocked.
+- Lint: `ruff check .`
 
-- `serverpi.md` has real infrastructure credentials (Pi SSH, TURN, API
-  keys) - gitignored, never commit it.
-- `crops/`, `crops_relay/`, `*.db` (the identity store + crop images) are
-  gitignored - they fill up with real footage of people and never belong
-  in the repo.
+## Security notes
+
+- The admin password is stored only as a scrypt hash; logins are rate limited and sessions expire.
+- The UI is plain HTTP on your LAN, so the cookie is not `Secure` unless you set `COOKIE_SECURE=true` behind HTTPS.
+- Capture and the agent authenticate to the server with bearer tokens; the agent never opens the database and only calls a local Ollama.
+- Keep `.env` private: it holds the camera password and tokens (it is git-ignored).
+
+## Notifications
+
+`browser` (toast and sound), `ntfy` (self-hosted, phones receive it only on your home network) and `log`. `QUIET_HOURS` suppresses low and medium alerts.
+
+## Limits of the small local model
+
+The default `qwen3.5:2b` is small so it fits a 4 GB GPU. It can pick odd search filters or miss a detail in a rule draft,
+which is why rules are always shown back to you before saving. Switching to a bigger model is one line (`LLM_MODEL` in `.env`).
