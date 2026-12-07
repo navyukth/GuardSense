@@ -36,6 +36,9 @@ class Settings:
     ntfy_url: str = ""
     ntfy_topic: str = ""
     quiet_hours: str = ""
+    odd_hours: str = "22:00-06:00"     # an unknown person in this window is investigated
+    delivery_hours: str = "08:00-20:00"  # visits in this window look like normal deliveries
+    crowd_threshold: int = 3          # this many people present at once is investigated (0 = off)
     model_names: dict = field(default_factory=dict)
     zones_path: str = "config/zones.json"
     agent_url: str = ""          # e.g. http://127.0.0.1:8090 ; empty = no agent
@@ -67,6 +70,9 @@ class Settings:
             ntfy_url=e.get("NTFY_URL", ""),
             ntfy_topic=e.get("NTFY_TOPIC", ""),
             quiet_hours=e.get("QUIET_HOURS", ""),
+            odd_hours=e.get("ODD_HOURS", "22:00-06:00"),
+            delivery_hours=e.get("DELIVERY_HOURS", "08:00-20:00"),
+            crowd_threshold=int(e.get("CROWD_THRESHOLD", "3")),
             zones_path=e.get("ZONES_PATH", "config/zones.json"),
             agent_url=e.get("AGENT_URL", "http://127.0.0.1:8090" if e.get("INTERNAL_API_TOKEN") else ""),
             model_names={k: e.get(k, "") for k in

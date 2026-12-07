@@ -35,9 +35,6 @@ class OSNetEmbedder:
         rgb = [cv2.cvtColor(c, cv2.COLOR_BGR2RGB) for c in bgr_images]
         return self.extractor(rgb).cpu().numpy()
 
-    def extract(self, trackingResult: TrackingResult) -> EmbeddingResult:
-        return self.extract_batch([trackingResult])[0]
-
     @staticmethod
     def _crops_for(trackingResult: TrackingResult):
 

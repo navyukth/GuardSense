@@ -54,14 +54,12 @@ class FrameStore:
 
     def __init__(self):
         self.frames = {}  # camera_id -> (jpeg, received_at, capture_seq, change_counter)
-        self.last_ingest_at = None
         self._counter = 0
 
     def set(self, camera_id, jpeg, seq=0):
         now = time.time()
         self._counter += 1
         self.frames[camera_id] = (jpeg, now, seq, self._counter)
-        self.last_ingest_at = now
 
     def get(self, camera_id):
         return self.frames.get(camera_id)
@@ -118,6 +116,18 @@ async def handle_events(state, events):
                 f"New visit on {visit['camera_id']}", f"{who} on {visit['camera_id']}", visit["id"])
         if kind in ("start", "update"):
             await run_rules(state, visit)
+            await auto_investigate(state, visit)
+
+
+async def auto_investigate(state, visit):
+    """An unknown person at an odd hour, or a crowd, queues an investigation without needing a rule."""
+    if not state.agent or visit.get("static_suspect"):
+        return
+    cfg = state.settings
+    reasons = await asyncio.to_thread(ai_store.trigger_reasons, visit["id"], cfg.odd_hours, cfg.crowd_threshold)
+    if reasons:
+        await asyncio.to_thread(visits.update_visit, visit["id"], investigation_state="queued",
+                                verdict_json={"trigger": reasons})
 
 
 async def run_rules(state, visit):

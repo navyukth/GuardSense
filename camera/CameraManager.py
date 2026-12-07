@@ -136,12 +136,6 @@ class CameraManager:
     def status(self):
         return {cam_id: reader.status() for cam_id, reader in self.cameras.items()}
 
-    def remove_cam(self, cam_id):
-        reader = self.cameras.pop(cam_id, None)
-
-        if reader:
-            reader.stop()
-
     def stop(self):
         for reader in self.cameras.values():
             reader.stop()

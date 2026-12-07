@@ -136,6 +136,20 @@ def _routes():
         return web.json_response({"visits": await asyncio.to_thread(
             ai_store.similar_visits, request.match_info["visit_id"], _f(request, "days") or 30)})
 
+    @api("get", "/internal/visits/{visit_id}/crowd")
+    async def crowd(request):
+        out = await asyncio.to_thread(ai_store.crowd, request.match_info["visit_id"])
+        if out is None:
+            raise web.HTTPNotFound()
+        return web.json_response(out)
+
+    @api("get", "/internal/visits/{visit_id}/context")
+    async def context(request):
+        cfg = _state(request).settings
+        out = await asyncio.to_thread(ai_store.investigation_context, request.match_info["visit_id"],
+                                      cfg.odd_hours, cfg.delivery_hours)
+        return web.json_response(out)
+
     @api("post", "/internal/vectors")
     async def put_vector(request):
         b = await request.json()

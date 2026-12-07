@@ -22,7 +22,7 @@ Everyone it does not recognise is simply **unknown**; it does not try to tell de
 - **False-alarm control:** exclude/include zones on `/zones`, a hold on things that never move (such as a parked bike), "Not a person" button, stricter matching at night.
 - **Ask (`/ask`):** "Is anyone at the front door?", "Who came last night?", "Who stood at the gate for a long time?". It checks live status first, then recorded visits, and remembers the conversation.
 - **Descriptions:** a short sentence per visit from a local vision model ("A person in a blue shirt has come to the front door").
-- **Review (`/review`):** rules can ask the AI to investigate a visit; suspicious or unclear ones wait for your decision.
+- **Review (`/review`):** a visit is investigated automatically when an unknown person appears during `ODD_HOURS` or `CROWD_THRESHOLD` people are present at once (rules can also ask for one). The investigation checks earlier visits on every camera, compares each person with the people database, and has the vision model describe anyone not yet described. Suspicious or unclear ones wait for your decision.
 - **Digest and health:** a daily summary (numbers always come from the database) and a read-only assistant that explains camera or system problems.
 
 ## Setup (Windows)

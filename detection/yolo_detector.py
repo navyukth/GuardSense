@@ -72,9 +72,6 @@ class YOLODetector:
 
         logger.info("warmup complete, model fused")
 
-    def detect(self, frame: Frame) -> DetectionResult:
-        return self.detect_batch([frame])[0]
-
     def detect_batch(self, frames: list[Frame]) -> list[DetectionResult]:
         """
         Runs ONE forward pass across frames from multiple cameras at once,

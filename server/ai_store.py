@@ -146,17 +146,6 @@ def list_digests(limit=30):
         conn.close()
 
 
-def add_downtime(date, camera_id, seconds):
-    conn = store.connect()
-    try:
-        conn.execute("INSERT INTO camera_downtime (date, camera_id, seconds) VALUES (?, ?, ?) "
-                     "ON CONFLICT(date, camera_id) DO UPDATE SET seconds = seconds + excluded.seconds",
-                     (date, camera_id, seconds))
-        conn.commit()
-    finally:
-        conn.close()
-
-
 def work(now=None):
     now = now or time.time()
     conn = store.connect()
@@ -234,7 +223,8 @@ def compare_to_known(visit_id, top=3):
     return [{"person_id": r["id"], "name": r["name"], "similarity": round(float(s), 3)} for s, r in scored[:top]]
 
 
-def similar_visits(visit_id, days=30, min_similarity=0.6, limit=5):
+def _similar(visit_id, days=30, min_similarity=0.6):
+    """[(score, row)] of earlier visits that look like this person, best first (any camera)."""
     emb = visits_mod.get_visit_embedding(visit_id)
     if emb is None:
         return []
@@ -245,9 +235,11 @@ def similar_visits(visit_id, days=30, min_similarity=0.6, limit=5):
     finally:
         conn.close()
     scored = [(cosine(emb, np.frombuffer(r["embedding"], np.float32)), r) for r in rows]
-    scored = [t for t in scored if t[0] >= min_similarity]
-    scored.sort(key=lambda t: -t[0])
-    return [_brief(r, s) for s, r in scored[:limit]]
+    return sorted((t for t in scored if t[0] >= min_similarity), key=lambda t: -t[0])
+
+
+def similar_visits(visit_id, days=30, min_similarity=0.6, limit=5):
+    return [_brief(r, s) for s, r in _similar(visit_id, days, min_similarity)[:limit]]
 
 
 def visit_timeline(visit_id):
@@ -442,3 +434,165 @@ def mark_not_person(camera_id, bbox):
         conn.close()
 
 
+
+
+def trigger_reasons(visit_id, odd_hours, crowd_threshold):
+    """Why this visit deserves an automatic investigation (empty list = no reason)."""
+    from server.notifier import in_quiet_hours
+    conn = store.connect()
+    try:
+        row = conn.execute("SELECT * FROM visits WHERE id = ?", (visit_id,)).fetchone()
+        if row is None or row["investigation_state"] != "none" or row["static_suspect"]:
+            return []
+        reasons = []
+        if row["person_id"] is None and odd_hours and in_quiet_hours(odd_hours, datetime.datetime.fromtimestamp(row["start_ts"])):
+            reasons.append("unknown person at an odd hour")
+        if crowd_threshold:
+            present = conn.execute("SELECT COUNT(*) FROM visits WHERE status = 'active' AND static_suspect = 0").fetchone()[0]
+            if present >= crowd_threshold:
+                reasons.append(f"crowd: {present} people present at once")
+        return reasons
+    finally:
+        conn.close()
+
+
+def crowd(visit_id, margin=60.0, days=30):
+    """Everyone present around this visit (any camera): who they are, and whether they were seen before."""
+    v = visits_mod.get_visit(visit_id)
+    if v is None:
+        return None
+    end = v["end_ts"] or (v["start_ts"] + (v["duration_s"] or 0))
+    conn = store.connect()
+    try:
+        rows = conn.execute(
+            "SELECT * FROM visits WHERE static_suspect = 0 AND start_ts <= ? AND COALESCE(end_ts, ?) >= ?",
+            (end + margin, time.time(), v["start_ts"] - margin)).fetchall()
+    finally:
+        conn.close()
+    people = []
+    for r in rows:
+        known = compare_to_known(r["id"], top=1)
+        before = similar_visits(r["id"], days=days)
+        people.append({"id": r["id"], "camera_id": r["camera_id"], "label": r["label"],
+                       "closest_known": known[0] if known else None,
+                       "seen_before": len(before), "first_seen": min((b["start_ts"] for b in before), default=None),
+                       "cameras_before": sorted({b["camera_id"] for b in before}),
+                       "description": r["description"]})
+    return {"count": len(people), "people": people[:12]}
+
+
+_CARRY = ("parcel", "package", "box", "delivery", "bag", "envelope")
+_TOOLS = ("crowbar", "hammer", "tool", "ladder", "backpack", "bag", "mask", "hood")
+
+
+def _hour_gap(a, b):
+    d = abs(a - b) % 24
+    return min(d, 24 - d)
+
+
+def _movement(row):
+    try:
+        return json.loads(row["movement_json"] or "{}")
+    except (ValueError, TypeError):
+        return {}
+
+
+def return_pattern(visit_id, days=30):
+    """Has this person come before, and at the same hour on several days?"""
+    v = visits_mod.get_visit(visit_id)
+    hour = datetime.datetime.fromtimestamp(v["start_ts"]).hour
+    similar = _similar(visit_id, days)
+    day_of = lambda r: datetime.date.fromtimestamp(r["start_ts"])  # noqa: E731
+    same_hour = {day_of(r) for _, r in similar if _hour_gap(datetime.datetime.fromtimestamp(r["start_ts"]).hour, hour) <= 1}
+    hours = {}
+    for _, r in similar:
+        h = datetime.datetime.fromtimestamp(r["start_ts"]).hour
+        hours[h] = hours.get(h, 0) + 1
+    return {"visits_before": len(similar), "days_seen": len({day_of(r) for _, r in similar}),
+            "days_at_this_hour": len(same_hour), "this_hour": hour,
+            "usual_hours": [h for h, _ in sorted(hours.items(), key=lambda t: -t[1])[:3]]}
+
+
+def camera_sequence(visit_id, window=900):
+    """The route this person took between cameras around this visit (matched by appearance)."""
+    v = visits_mod.get_visit(visit_id)
+    close = [(v["start_ts"], v["camera_id"], v["duration_s"] or 0)]
+    for _, r in _similar(visit_id, days=1, min_similarity=0.6):
+        if abs(r["start_ts"] - v["start_ts"]) <= window:
+            close.append((r["start_ts"], r["camera_id"], r["duration_s"] or 0))
+    close.sort()
+    legs = [{"camera": c, "at": datetime.datetime.fromtimestamp(t).strftime("%H:%M:%S"), "seconds": round(d)}
+            for t, c, d in close]
+    cams = [c for _, c, _ in close]
+    return {"route": " -> ".join(cams), "legs": legs, "cameras": len(set(cams)),
+            "revisited_a_camera": len(cams) != len(set(cams)),
+            "minutes_spanned": round((close[-1][0] - close[0][0]) / 60, 1)}
+
+
+def delivery_like(visit_id):
+    """Short stay at a door/gate with a parcel-like sign: probably a delivery (never identifies anyone)."""
+    v = visits_mod.get_visit(visit_id)
+    text = (v.get("description") or "").lower()
+    objects = {o if isinstance(o, str) else o[0] for sn in v["snapshots"] for o in (sn.get("objects") or [])}
+    signals = []
+    if (v["duration_s"] or 0) <= 30:
+        signals.append("stayed 30 s or less")
+    if any(w in text for w in _CARRY) or objects & {"backpack", "handbag", "suitcase"}:
+        signals.append("carrying a parcel or bag")
+    if "door" in v["camera_id"] or "gate" in v["camera_id"]:
+        signals.append("came to a door or gate")
+    if _movement(v).get("exited") and _movement(v).get("entered"):
+        signals.append("left the way they came")
+    return {"likely_delivery": len(signals) >= 3 and "carrying a parcel or bag" in signals, "signals": signals}
+
+
+def household_presence(visit_id, margin=300):
+    """Known (named) people seen around the time of this visit: is someone home?"""
+    v = visits_mod.get_visit(visit_id)
+    end = v["end_ts"] or time.time()
+    conn = store.connect()
+    try:
+        rows = conn.execute(
+            "SELECT DISTINCT label FROM visits WHERE label IS NOT NULL AND id != ? AND start_ts <= ? "
+            "AND COALESCE(end_ts, ?) >= ?", (visit_id, end + margin, time.time(), v["start_ts"] - margin)).fetchall()
+    finally:
+        conn.close()
+    names = sorted(r["label"] for r in rows)
+    return {"known_people_around": names, "someone_known_is_home": bool(names)}
+
+
+def repeat_history(visit_id, days=30):
+    """What the owner decided about earlier visits that look like this person."""
+    rows = [r for _, r in _similar(visit_id, days)]
+    decided = [r["reviewed_by_user"] for r in rows if r["reviewed_by_user"]]
+    return {"earlier_visits": len(rows), "reviewed_by_owner": len(decided),
+            "marked_suspicious": decided.count("suspicious"), "marked_expected": decided.count("expected"),
+            "earlier_high_severity": sum(1 for r in rows if r["severity"] == "high")}
+
+
+def loiter_check(visit_id):
+    """How long they stood still, and what they carried (movement facts + detected objects + descriptions)."""
+    v = visits_mod.get_visit(visit_id)
+    m = v.get("movement_json") or {}
+    text = " ".join([(v.get("description") or "")] + [d["vlm"].get("description") or "" for d in list_descriptions(visit_id)]).lower()
+    objects = sorted({o if isinstance(o, str) else o[0] for sn in v["snapshots"] for o in (sn.get("objects") or [])})
+    return {"stood_seconds": m.get("stood_seconds"), "longest_stand_seconds": m.get("longest_stand_seconds"),
+            "loitered": m.get("loitered"), "appeared": m.get("entered"), "left": m.get("exited"),
+            "objects_seen": objects, "carrying_words": sorted({w for w in _TOOLS if w in text})}
+
+
+def time_context(visit_id, odd_hours, delivery_hours):
+    """Is this a normal hour for a visitor? (No weather lookup: GuardSense makes no outside connections.)"""
+    from server.notifier import in_quiet_hours
+    t = datetime.datetime.fromtimestamp(visits_mod.get_visit(visit_id)["start_ts"])
+    return {"time": t.strftime("%H:%M"), "weekday": t.strftime("%A"),
+            "in_odd_hours": bool(odd_hours) and in_quiet_hours(odd_hours, t),
+            "normal_delivery_hours": bool(delivery_hours) and not in_quiet_hours(
+                "-".join(reversed(delivery_hours.split("-"))), t)}
+
+
+def investigation_context(visit_id, odd_hours="", delivery_hours=""):
+    return {"return_pattern": return_pattern(visit_id), "camera_sequence": camera_sequence(visit_id),
+            "delivery_like": delivery_like(visit_id), "household_presence": household_presence(visit_id),
+            "repeat_history": repeat_history(visit_id), "loiter_check": loiter_check(visit_id),
+            "time_context": time_context(visit_id, odd_hours, delivery_hours)}

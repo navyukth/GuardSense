@@ -36,6 +36,7 @@ class Agent:
         self.asker = AskService(settings, self.llm, self.scheduler, self.server)
         self.rule_author = RuleAuthor(settings, self.llm, self.scheduler, self.server)
         self.investigator = Investigator(settings, self.llm, self.scheduler, self.server)
+        self.investigator.describe = self.describer.describe
         self.digest = DigestService(settings, self.llm, self.scheduler, self.server)
         self.health = HealthAgent(settings, self.llm, self.scheduler, self.server, self.status)
         self.active_visits = 0
@@ -149,7 +150,6 @@ def create_app(settings, agent=None, background=True):
 
     async def start(app):
         app[TASKS] = []
-        await agent.investigator.start()
         agent.scheduler.start()     # request handlers submit jobs to it, so it always runs
         if background:
             app[TASKS].append(asyncio.create_task(agent.poll_loop()))
@@ -158,7 +158,6 @@ def create_app(settings, agent=None, background=True):
         for t in app.get(TASKS, []):
             t.cancel()
         await agent.scheduler.stop()
-        await agent.investigator.close()
         await agent.llm.close()
         await agent.server.close()
 

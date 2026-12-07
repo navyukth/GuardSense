@@ -3,9 +3,7 @@ connection, then push one track lifecycle through and verify visit + alert. Exit
 
     python -m tools.check_offline
 
-Covers server + ingest + visits + alerts. The real capture node needs your models and cameras;
-call offline_guard() at the top of its entry point to enforce the same rule there. The AI cycle
-(description, investigation) is added to this check in later phases.
+Covers server + ingest + visits + alerts. The real capture node needs your models and cameras.
 """
 import asyncio
 import ipaddress
@@ -44,11 +42,6 @@ def install_guard():
         return wrapper
     socket.socket.connect = guarded(real_connect)
     socket.socket.connect_ex = guarded(real_connect_ex)
-
-
-def offline_guard():
-    """Call at the top of any entry point to enforce the same rule in a real run."""
-    install_guard()
 
 
 async def scenario():

@@ -77,5 +77,3 @@ class SnapshotPlanner:
             self.state[key] = _State(now, bbox, patch, objs)
         return trigger
 
-    def forget(self, key):
-        self.state.pop(key, None)

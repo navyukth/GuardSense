@@ -79,9 +79,6 @@ class Scheduler:
         self._wake.set()
         return job.future
 
-    def pending_for(self, visit_id, kind=None):
-        return [j for j in self.pending if j.visit_id == visit_id and (kind is None or j.kind == kind)]
-
     def snapshot(self):
         return {"profile": self.s.model_profile, "loaded_model": self.loaded_model,
                 "queued": [{"id": j.id, "kind": j.kind, "priority": PRIORITY_NAMES[j.priority], "visit_id": j.visit_id}

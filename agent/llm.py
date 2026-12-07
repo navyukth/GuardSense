@@ -128,9 +128,6 @@ class OllamaClient:
     async def ps(self):
         return (await self._get("/api/ps")).get("models", [])
 
-    async def tags(self):
-        return [m["name"] for m in (await self._get("/api/tags")).get("models", [])]
-
     async def version(self):
         return (await self._get("/api/version")).get("version")
 

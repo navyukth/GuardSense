@@ -68,7 +68,6 @@ class DescriptionService:
         self.s, self.llm, self.sched, self.server, self.clock = settings, llm, scheduler, server, clock
         self.recent = []            # timestamps of recent VLM runs (per-minute cap)
         self.in_flight = set()      # visit ids with a job running or queued
-        self.described = {}         # visit id -> (count, last_ts) for runs this process did
         self.summarised = set()
         self._tasks = set()
 

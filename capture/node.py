@@ -130,7 +130,6 @@ EMBEDDING_INTERVAL = 5       # embed every Nth loop
 STATUS_INTERVAL = 5.0
 LOG_FLUSH_INTERVAL = 2.0
 JPEG_QUALITY = 80
-TRACK_STATE_TTL = 3600
 RECONNECT_DELAY = 3.0
 SNAPSHOT_PADDING = 0.4       # context around the person so tools, ladders, parcels are visible
 

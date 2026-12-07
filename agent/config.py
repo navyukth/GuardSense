@@ -5,10 +5,6 @@ from dataclasses import dataclass
 from dotenv import load_dotenv
 
 
-def _b(v):
-    return str(v).lower() in ("1", "true", "yes", "on")
-
-
 @dataclass
 class AgentSettings:
     server_url: str = "http://127.0.0.1:8080"
